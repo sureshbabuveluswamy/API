@@ -1,0 +1,400 @@
+{
+  "info": {
+    "_postman_id": "1114e921-a586-5aa8-b723-2738943801d7",
+    "name": "Telco Churn - Prefect REST API",
+    "description": "Assignment 1, sub-objective 2: Prefect's built-in REST API for the telco-churn-pipeline flow.\n\n1. Import this collection and one of the environments in postman/.\n2. In the 'Prefect Cloud' environment set baseUrl (account + workspace IDs) and apiKey.\n3. Run the requests in order (or Run collection): 01 saves flowId, 04 saves flowRunId.\nEvery request has tests for the HTTP status code; see the Test Results tab.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{apiKey}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "flowId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "deploymentId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "flowRunId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 Get flow by name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Flow name matches\", () => pm.expect(body.name).to.eql(pm.variables.get(\"flowName\")));",
+              "pm.collectionVariables.set(\"flowId\", body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/flows/name/{{flowName}}",
+        "description": "Flow details: id, name, created/updated timestamps, tags. Saves flowId for later requests."
+      }
+    },
+    {
+      "name": "02 Get deployment by name",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Deployment is scheduled every 120 seconds\", () => pm.expect(body.schedules[0].schedule.interval).to.eql(120));",
+              "pm.test(\"Deployment is not paused\", () => pm.expect(body.paused).to.be.false);",
+              "pm.collectionVariables.set(\"deploymentId\", body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/deployments/name/{{flowName}}/{{deploymentName}}",
+        "description": "Deployment details: status, paused, schedules (interval 120 s), tags, entrypoint, work pool."
+      }
+    },
+    {
+      "name": "03 Count flow runs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Count is a positive integer\", () => pm.expect(body).to.be.a(\"number\").and.to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/flow_runs/count",
+        "description": "Total number of flow runs of this flow (scheduled + finished).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flows\": {\n    \"id\": {\n      \"any_\": [\n        \"{{flowId}}\"\n      ]\n    }\n  }\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "04 List recent flow runs",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"At least one finished run\", () => pm.expect(body).to.be.an(\"array\").that.is.not.empty);",
+              "pm.collectionVariables.set(\"flowRunId\", body[0].id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/flow_runs/filter",
+        "description": "Latest 5 finished flow runs, newest first. Saves the newest run's id as flowRunId.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"flows\": {\n    \"id\": {\n      \"any_\": [\n        \"{{flowId}}\"\n      ]\n    }\n  },\n  \"flow_runs\": {\n    \"state\": {\n      \"type\": {\n        \"any_\": [\n          \"COMPLETED\",\n          \"FAILED\",\n          \"CRASHED\",\n          \"CANCELLED\"\n        ]\n      }\n    }\n  },\n  \"sort\": \"START_TIME_DESC\",\n  \"limit\": 5\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "05 Get flow run by id",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Returns the requested run\", () => pm.expect(body.id).to.eql(pm.variables.get(\"flowRunId\")));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/flow_runs/{{flowRunId}}",
+        "description": "One flow run: state, start/end time, total run time, deployment id."
+      }
+    },
+    {
+      "name": "06 List task runs of the flow run",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Pipeline task runs returned\", () => pm.expect(body.length).to.be.at.least(1));",
+              "pm.test(\"Data ingestion task present\", () => pm.expect(body.map(t => t.name).some(n => n.startsWith(\"1-data-ingestion\"))).to.be.true);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/task_runs/filter",
+        "description": "The 12 pipeline steps of the run, in execution order, with their states and durations.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"task_runs\": {\n    \"flow_run_id\": {\n      \"any_\": [\n        \"{{flowRunId}}\"\n      ]\n    }\n  },\n  \"sort\": \"EXPECTED_START_TIME_ASC\",\n  \"limit\": 50\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "07 Get logs of the flow run",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Log lines returned\", () => pm.expect(body).to.be.an(\"array\").that.is.not.empty);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/logs/filter",
+        "description": "Log lines of the run, from the flow and from every task script (telco.* loggers).",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"logs\": {\n    \"flow_run_id\": {\n      \"any_\": [\n        \"{{flowRunId}}\"\n      ]\n    }\n  },\n  \"sort\": \"TIMESTAMP_ASC\",\n  \"limit\": 200\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "08 List artifacts of the flow run",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 200 OK\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Response time is under 3000 ms\", () => pm.expect(pm.response.responseTime).to.be.below(3000));",
+              "const body = pm.response.json();",
+              "pm.test(\"Run summary artifact present\", () => pm.expect(body.map(a => a.key)).to.include(\"telco-churn-run-summary\"));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/artifacts/filter",
+        "description": "Artifacts published by the run: run summary (markdown), feature importance and chi-square tables.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"artifacts\": {\n    \"flow_run_id\": {\n      \"any_\": [\n        \"{{flowRunId}}\"\n      ]\n    }\n  },\n  \"sort\": \"CREATED_DESC\",\n  \"limit\": 20\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "09 [Negative] Unknown flow name -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/flows/name/flow-that-does-not-exist",
+        "description": "A flow that does not exist must return 404 Not Found."
+      }
+    },
+    {
+      "name": "10 [Negative] Unknown flow run id -> 404",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 404 Not Found\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/flow_runs/00000000-0000-0000-0000-000000000000",
+        "description": "A flow-run id that does not exist must return 404 Not Found."
+      }
+    },
+    {
+      "name": "11 [Negative] Malformed filter body -> 422",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 422 Unprocessable Entity\", () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/flow_runs/filter",
+        "description": "A body that fails validation (limit must be an integer) must return 422 Unprocessable Entity.",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"limit\": \"not-a-number\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "12 [Negative] Invalid API key -> 401 (Prefect Cloud only)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status code is 401 Unauthorized\", () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/flows/name/{{flowName}}",
+        "description": "Prefect Cloud must reject a wrong API key with 401 Unauthorized. A local Prefect server has no authentication and returns 200, so run this one against Cloud.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "value": "invalid-api-key",
+              "type": "string"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

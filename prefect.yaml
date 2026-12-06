@@ -1,0 +1,48 @@
+# prefect.yaml -- OPTIONAL deployment through a Prefect work pool + worker ("Option B").
+#
+# Option A (simplest, recommended for the assignment) does NOT need this file:
+#     python flows/telco_churn_flow.py        # .serve() -> deployment + 2-minute schedule
+#
+# Option B: Prefect Cloud stores the deployment, and a worker clones this repo
+# from GitHub and runs the flow every 2 minutes:
+#     prefect work-pool create telco-process-pool --type process
+#     prefect deploy --all                    # reads this file
+#     prefect worker start --pool telco-process-pool
+#
+# Use ONE option at a time: both create the same deployment name.
+# This file contains no secrets. If the GitHub repo is private, add
+#   access_token: "{{ prefect.blocks.secret.github-token }}"
+# under git_clone after creating that Secret block in Prefect Cloud.
+
+name: telco-churn-dataops
+prefect-version: 3.9.6
+
+build: null
+push: null
+
+pull:
+- prefect.deployments.steps.git_clone:
+    id: clone-step
+    repository: https://github.com/sureshbabuveluswamy/API.git
+    branch: main
+- prefect.deployments.steps.pip_install_requirements:
+    directory: "{{ clone-step.directory }}"
+    requirements_file: requirements.txt
+    stream_output: false
+
+deployments:
+- name: telco-churn-every-2-min
+  description: "Telco churn DataOps pipeline (ingestion -> pre-processing -> EDA -> feature importance), every 2 minutes"
+  tags: ["telco-churn", "dataops", "assignment-1"]
+  entrypoint: flows/telco_churn_flow.py:telco_churn_pipeline
+  parameters: {}
+  work_pool:
+    name: telco-process-pool
+    work_queue_name: null
+    job_variables:
+      env:
+        PREFECT_LOGGING_EXTRA_LOGGERS: telco
+  schedules:
+  - interval: 120
+    timezone: UTC
+    active: true

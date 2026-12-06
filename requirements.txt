@@ -1,0 +1,17 @@
+# Telco Customer Churn - DataOps pipeline (Prefect) + Prefect Cloud API access
+# Install:  pip install -r requirements.txt
+
+# --- Orchestration / DataOps -------------------------------------------------
+prefect>=3.9,<4
+
+# --- Data science / ML -------------------------------------------------------
+pandas>=2.2
+numpy>=1.26
+scipy>=1.13
+scikit-learn>=1.5
+matplotlib>=3.8
+seaborn>=0.13
+
+# --- API access + configuration ----------------------------------------------
+requests>=2.32
+python-dotenv>=1.0

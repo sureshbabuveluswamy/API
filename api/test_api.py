@@ -30,7 +30,7 @@ import os
 from datetime import datetime, timezone
 
 from config import PROJECT_ROOT
-from prefect_api import FINISHED_STATES, PrefectAPI
+from prefect_api import PrefectAPI
 
 REPORT_PATH = os.path.join(PROJECT_ROOT, "output", "api_test_report.md")
 STATUS_TEXT = {200: "OK", 401: "Unauthorized", 403: "Forbidden", 404: "Not Found", 422: "Unprocessable Entity"}
@@ -61,8 +61,8 @@ class Tester:
         if ok and validate:
             try:
                 note = validate(payload) or ""
-            except AssertionError as err:
-                ok, note = False, f"body check failed: {err}"
+            except Exception as err:  # failed assertion, or a missing key in the response
+                ok, note = False, f"body check failed: {type(err).__name__}: {err}"
         self.results.append({"name": name, "method": method, "path": path, "expected": expected_status,
                              "status": call.status, "ms": call.elapsed_ms, "result": "PASS" if ok else "FAIL",
                              "note": note, "call": call})
@@ -99,12 +99,15 @@ class Tester:
         self.check("Count flow runs", "POST", "/flow_runs/count", 200, body=flow_filter, validate=count_ok)
 
         def runs_ok(p):
-            assert isinstance(p, list) and p, "no finished flow runs yet"
+            assert isinstance(p, list) and p, "no completed flow runs yet"
+            assert all(r["state_type"] == "COMPLETED" for r in p), "filter returned a run that is not COMPLETED"
             ctx["flow_run_id"] = p[0]["id"]
             return f"{len(p)} runs, latest '{p[0]['name']}' is {p[0]['state_name']}"
 
-        self.check("List recent flow runs", "POST", "/flow_runs/filter", 200, validate=runs_ok, body={
-            **flow_filter, "flow_runs": {"state": {"type": {"any_": FINISHED_STATES}}},
+        # The run-level tests below need a run that finished all 12 tasks and
+        # published its artifacts, so ask for COMPLETED runs only.
+        self.check("List recent completed flow runs", "POST", "/flow_runs/filter", 200, validate=runs_ok, body={
+            **flow_filter, "flow_runs": {"state": {"type": {"any_": ["COMPLETED"]}}},
             "sort": "START_TIME_DESC", "limit": 5,
         })
         if "flow_run_id" not in ctx:

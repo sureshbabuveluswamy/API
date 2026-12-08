@@ -8,9 +8,9 @@ prefect_api.py) and prints them as readable sections:
     2. Deployment      status, schedule (every 120 s), paused?, work pool, entrypoint
     3. Run statistics  total / completed / failed / scheduled flow runs
     4. Recent runs     last N finished flow runs: state, start time, duration
-    5. Task runs       the 12 task runs of the latest run, with states and durations
-    6. Artifacts       artifacts published by the latest run (+ the run summary)
-    7. Logs            the last log lines of the latest run
+    5. Task runs       the 12 task runs of the latest completed run, with states and durations
+    6. Artifacts       artifacts published by the latest completed run (+ the run summary)
+    7. Logs            the last log lines of the latest completed run
 
 Run:
     python api/app_details.py                 # all sections
@@ -92,12 +92,16 @@ def collect(api: PrefectAPI, recent: int) -> dict:
         "running": api.count_flow_runs(flow["id"], ["RUNNING"]),
     }
     runs = api.list_flow_runs(flow["id"], limit=recent)
-    latest = runs[0] if runs else None
+    # Task runs, artifacts and logs come from the latest COMPLETED run: a crashed
+    # or cancelled run has no artifacts and only part of its task runs.
+    completed = api.list_flow_runs(flow["id"], limit=1, state_types=["COMPLETED"])
+    latest = completed[0] if completed else (runs[0] if runs else None)
     return {
         "flow": flow,
         "deployment": deployment,
         "run_counts": counts,
         "recent_runs": runs,
+        "latest_run": latest,
         "latest_task_runs": api.list_task_runs(latest["id"]) if latest else [],
         "latest_artifacts": api.list_artifacts(latest["id"]) if latest else [],
         "latest_logs": api.get_flow_run_logs(latest["id"]) if latest else [],
@@ -142,14 +146,14 @@ def display(details: dict, api: PrefectAPI, log_lines: int = 12) -> None:
         "from deployment": "yes" if r.get("deployment_id") else "no (manual run)",
     } for r in details["recent_runs"]], ["run name", "state", "started", "duration (s)", "from deployment"])
 
-    latest = details["recent_runs"][0] if details["recent_runs"] else None
-    section(5, f"Task runs of the latest run ({latest['name'] if latest else '-'})")
+    latest = details["latest_run"]
+    section(5, f"Task runs of the latest completed run ({latest['name'] if latest else '-'})")
     show_table([{
         "task": t["name"], "state": t["state_name"],
         "duration (s)": round(t.get("total_run_time") or 0, 3),
     } for t in details["latest_task_runs"]], ["task", "state", "duration (s)"])
 
-    section(6, "Artifacts published by the latest run")
+    section(6, "Artifacts published by the latest completed run")
     show_table([{
         "key": a.get("key"), "type": a.get("type"), "description": a.get("description"),
     } for a in details["latest_artifacts"]], ["key", "type", "description"])
@@ -158,7 +162,7 @@ def display(details: dict, api: PrefectAPI, log_lines: int = 12) -> None:
         print("\n" + summary["data"])
 
     logs = details["latest_logs"]
-    section(7, f"Latest log lines of the latest run (last {log_lines} of {len(logs)})")
+    section(7, f"Latest log lines of the latest completed run (last {log_lines} of {len(logs)})")
     for line in logs[-log_lines:]:
         message = line["message"].splitlines()[0][:110]
         print(f"  {fmt_time(line['timestamp'])}  {logging.getLevelName(line['level']):<7} {line['name']:<28} {message}")

@@ -141,6 +141,6 @@ Authorization: Bearer <PREFECT_API_KEY>
 |---|---|
 | `401 Unauthorized` on every request | Wrong or expired API key, or the key belongs to another account. Create a new key. |
 | `404` on the flow or deployment | The flow has not run in this workspace yet. Run `python flows/telco_churn_flow.py` first. Check that `baseUrl` points at the right workspace. |
-| `404` on request 05–08 in Postman | `flowRunId` is empty. Send request 04 first, or check that there is at least one finished run. |
+| `404` on request 05–08 in Postman | `flowRunId` is empty. Send request 04 first, or check that there is at least one completed run (request 04 and `test_api.py` only pick COMPLETED runs). |
 | `422 Unprocessable Entity` | The JSON body does not match Prefect's filter schema, e.g. a misspelled field or a wrong type. |
 | `No Prefect API configured` from the scripts | Run `prefect cloud login`, or set `PREFECT_API_URL` and `PREFECT_API_KEY` in `.env`. |

@@ -91,7 +91,8 @@ API/
 │   ├── config.py                 # where to find the Prefect API (no hard-coded secrets)
 │   ├── prefect_api.py            # 3.1 REST client
 │   ├── app_details.py            # 3.2 display application details
-│   └── test_api.py               # 3.3 automated API tests + report
+│   ├── test_api.py               # 3.3 automated API tests + report
+│   └── cleanup_runs.py           # tidy up Late / stuck runs (dry run by default)
 ├── postman/                      # 3.3 Postman collection + environments
 ├── docs/
 │   └── API_TESTING.md            # 3.3 API documentation
@@ -155,7 +156,15 @@ python flows/telco_churn_flow.py --once
 ```bash
 python flows/telco_churn_flow.py
 ```
-This creates the deployment `telco-churn-every-2-min` in Prefect Cloud with a 120-second interval schedule, then keeps running and executes each scheduled run. Leave the terminal open. Stop it with Ctrl+C: Prefect then pauses the schedule automatically, so no runs pile up as "Late". Run the command again to resume.
+This creates the deployment `telco-churn-every-2-min` in Prefect Cloud with a 120-second interval schedule, then keeps running and executes each scheduled run. Leave the terminal open. On macOS, keep the laptop awake while it serves, otherwise runs stall mid-way and are later marked *Crashed*:
+```bash
+caffeinate -i python flows/telco_churn_flow.py
+```
+Stop it with Ctrl+C: Prefect then pauses the schedule, so no runs pile up as "Late". Run the command again to resume. If the process stops any other way (sleep, closed terminal, killed process), the schedule stays active and Late / stuck runs pile up. To clean them up before taking screenshots:
+```bash
+python api/cleanup_runs.py                                      # dry run: counts only
+python api/cleanup_runs.py --pause --delete-late --cancel-stuck  # pause, delete Late runs, cancel stuck runs
+```
 
 **Option B — work pool and worker** (Prefect Cloud stores the deployment; the worker clones the GitHub repo):
 ```bash
@@ -182,6 +191,8 @@ The scheduled flow must have run at least once first.
 python api/app_details.py --save   # 3.2: shows 7 application details from the API
 python api/test_api.py             # 3.3: 12 API tests, writes output/api_test_report.md
 ```
+
+Task runs, artifacts and logs are read from the **latest completed** run, so a crashed or cancelled run never hides the results.
 
 For Postman: import `postman/Telco_Churn_Prefect_API.postman_collection.json` and `postman/Prefect_Cloud.postman_environment.json`. Set `baseUrl` and `apiKey` in the environment, then run the requests in order. Full details, endpoints and expected status codes are in **[docs/API_TESTING.md](docs/API_TESTING.md)**.
 

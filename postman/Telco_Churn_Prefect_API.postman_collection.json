@@ -145,10 +145,10 @@
           }
         ],
         "url": "{{baseUrl}}/flow_runs/filter",
-        "description": "Latest 5 finished flow runs, newest first. Saves the newest run's id as flowRunId.",
+        "description": "Latest 5 completed flow runs, newest first. Saves the newest run's id as flowRunId (a completed run has all 12 task runs and its artifacts).",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"flows\": {\n    \"id\": {\n      \"any_\": [\n        \"{{flowId}}\"\n      ]\n    }\n  },\n  \"flow_runs\": {\n    \"state\": {\n      \"type\": {\n        \"any_\": [\n          \"COMPLETED\",\n          \"FAILED\",\n          \"CRASHED\",\n          \"CANCELLED\"\n        ]\n      }\n    }\n  },\n  \"sort\": \"START_TIME_DESC\",\n  \"limit\": 5\n}",
+          "raw": "{\n  \"flows\": {\n    \"id\": {\n      \"any_\": [\n        \"{{flowId}}\"\n      ]\n    }\n  },\n  \"flow_runs\": {\n    \"state\": {\n      \"type\": {\n        \"any_\": [\n          \"COMPLETED\"\n        ]\n      }\n    }\n  },\n  \"sort\": \"START_TIME_DESC\",\n  \"limit\": 5\n}",
           "options": {
             "raw": {
               "language": "json"

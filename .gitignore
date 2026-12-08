@@ -20,3 +20,13 @@ output/*
 Thumbs.db
 .idea/
 .vscode/
+
+# Filled-in Postman environment for this workspace (API key is pasted in Postman only)
+postman/*Group81.postman_environment.json
+
+# Local report working files (the final report is report/Group81.docx)
+report/*_backup*.docx
+report/*_draft.pdf
+report/screenshots/
+~$*.docx
+report/Video_Script.md

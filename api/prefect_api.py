@@ -17,6 +17,12 @@ Endpoints used (all relative to the workspace API URL):
     POST /logs/filter                                     log lines of a flow run
     POST /artifacts/filter                                artifacts of a flow run
 
+Maintenance endpoints (used only by api/cleanup_runs.py):
+
+    PATCH  /deployments/{id}                              pause / resume the schedule
+    POST   /flow_runs/{id}/set_state                      cancel a stuck run
+    DELETE /flow_runs/{id}                                delete a run that never started
+
 Reference: https://docs.prefect.io/v3/api-ref/rest-api
 """
 
@@ -122,3 +128,28 @@ class PrefectAPI:
         """Artifacts (run summary, tables) published by one flow run."""
         body = {"artifacts": {"flow_run_id": {"any_": [flow_run_id]}}, "sort": "CREATED_DESC", "limit": 20}
         return self.request("POST", "/artifacts/filter", body)
+
+    # --- maintenance (api/cleanup_runs.py) ---------------------------------------
+    def filter_flow_runs(self, flow_id: str, state_names: list = None, state_types: list = None,
+                         limit: int = 200, offset: int = 0) -> list:
+        """Flow runs of this flow by state NAME (e.g. "Late") or state TYPE (e.g. "PENDING")."""
+        state = {"name": {"any_": state_names}} if state_names else {"type": {"any_": state_types}}
+        body = {
+            "flows": {"id": {"any_": [flow_id]}},
+            "flow_runs": {"state": state},
+            "sort": "EXPECTED_START_TIME_ASC", "limit": limit, "offset": offset,
+        }
+        return self.request("POST", "/flow_runs/filter", body)
+
+    def set_deployment_paused(self, deployment_id: str, paused: bool) -> None:
+        """Pause (no new scheduled runs) or resume a deployment's schedule."""
+        self.request("PATCH", f"/deployments/{deployment_id}", {"paused": paused}, expected=(200, 204))
+
+    def cancel_flow_run(self, flow_run_id: str, message: str) -> dict:
+        """Force a flow run into the Cancelled state."""
+        body = {"state": {"type": "CANCELLED", "name": "Cancelled", "message": message}, "force": True}
+        return self.request("POST", f"/flow_runs/{flow_run_id}/set_state", body, expected=(200, 201))
+
+    def delete_flow_run(self, flow_run_id: str) -> None:
+        # 404: already gone (Prefect deletes scheduled runs itself when a deployment is paused)
+        self.request("DELETE", f"/flow_runs/{flow_run_id}", expected=(200, 204, 404))

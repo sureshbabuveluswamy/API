@@ -227,7 +227,7 @@ Screenshots for the report, named with the group ID (Group 81), e.g. `Group81.do
 - [ ] `output/api_test_report.md` summary table
 - [ ] Contribution of each member (equal, 25% each; see below)
 
-Video: show the code structure → `python flows/telco_churn_flow.py` → Prefect Cloud receiving a run every 2 minutes (task graph, logs, artifacts) → charts in `output/` → `app_details.py` → the Postman collection run.
+Video: show the code structure → `python flows/telco_churn_flow.py` → Prefect Cloud receiving a run every 2 minutes (task graph, logs, artifacts) → the same runs in the BITS Prayogshala lab → charts in `output/` → `app_details.py` → the Postman collection run.
 
 ## Team contributions
 

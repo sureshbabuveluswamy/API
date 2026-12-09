@@ -24,9 +24,6 @@ Thumbs.db
 # Filled-in Postman environment for this workspace (API key is pasted in Postman only)
 postman/*Group81.postman_environment.json
 
-# Local report working files (the final report is report/Group81.docx)
-report/*_backup*.docx
-report/*_draft.pdf
-report/screenshots/
+# Local working files: old report versions, draft PDF, screenshots, video script
+backup/
 ~$*.docx
-report/Video_Script.md
